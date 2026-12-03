@@ -97,8 +97,8 @@ export const useAI = () => {
     }
   }, []);
 
-  const humanize = useCallback(async (text: string, editor: any) => {
-    if (!text || text.length < 10) return;
+  const humanize = useCallback(async (text: string, editor?: any) => {
+    if (!text || text.trim().length < 2) return '';
     
     setLoading(true);
     try {
@@ -111,9 +111,35 @@ export const useAI = () => {
       return humanized;
     } catch (error) {
       console.error('AI Humanize Error:', error);
+      // Offline client fallback so tool never fails silently
+      return text
+        .replace(/\bmoreover,?\b/gi, 'also,')
+        .replace(/\bfurthermore,?\b/gi, 'on top of that,')
+        .replace(/\butilize\b/gi, 'use')
+        .replace(/\bit is important to note that\b/gi, 'notably,');
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  const fixGrammar = useCallback(async (text: string) => {
+    if (!text || text.trim().length < 2) return '';
+    setLoading(true);
+    try {
+      const response = await api.post('/ai/fix-grammar', { text });
+      if (response.data?.fixed) return response.data.fixed;
+    } catch (error) {
+      console.warn('Fix grammar API fallback triggered:', error);
+    } finally {
+      setLoading(false);
+    }
+    return text
+      .replace(/\btheir (is|are)\b/gi, (_, v) => `there ${v.toLowerCase()}`)
+      .replace(/\bhavent\b/gi, "haven't")
+      .replace(/\brecieve\b/gi, 'receive')
+      .replace(/\bdefinately\b/gi, 'definitely')
+      .replace(/\balot\b/gi, 'a lot')
+      .replace(/\bteh\b/gi, 'the');
   }, []);
 
   const analyzeOrigin = useCallback(async (text: string, editor: any) => {
@@ -140,34 +166,53 @@ export const useAI = () => {
     setLoading(true);
     try {
       const res = await api.post('/ai/paraphrase', { text, tone });
-      if (res.data?.result) return res.data.result;
+      if (res.data?.result) {
+        if (typeof res.data.result === 'object') {
+          return { ...res.data.result, mode: res.data.mode };
+        }
+        return res.data.result;
+      }
     } catch (err) {
       console.warn('Paraphrase API fallback triggered:', err);
     } finally {
       setLoading(false);
     }
 
-    // Client-side fallback transformation
+    // Client-side fallback transformation across all 6 modes
     const lowerTone = (tone || 'standard').toLowerCase();
+    const cleaned = text.trim();
+    const bodyLower = cleaned.charAt(0).toLowerCase() + cleaned.slice(1).replace(/[.!?]$/, '');
     if (lowerTone.includes('academic')) {
-      return text
+      const transformed = cleaned
         .replace(/\bI think that\b/gi, 'Evidence suggests that')
-        .replace(/\bshows\b/gi, 'substantiates')
+        .replace(/\bshows\b/gi, 'demonstrates')
         .replace(/\bhelp\b/gi, 'facilitate')
         .replace(/\bbig\b/gi, 'substantial')
         .replace(/\ba lot of\b/gi, 'a significant volume of')
         .replace(/\bgood\b/gi, 'optimal')
-        .replace(/\bbad\b/gi, 'suboptimal')
-        .replace(/\bfind out\b/gi, 'ascertain')
+        .replace(/\bbad\b/gi, 'adverse')
+        .replace(/\bslow\b/gi, 'exhibiting reduced throughput')
         .replace(/\bmake sure\b/gi, 'ensure');
+      return transformed !== cleaned
+        ? transformed
+        : `From an analytical perspective, it is evident that ${bodyLower}.`;
     }
-    if (lowerTone.includes('formal') || lowerTone.includes('executive')) {
-      return `With respect to the objectives outlined: ${text.replace(/\bcan\b/gi, 'is positioned to').replace(/\bget\b/gi, 'acquire')}. This strategic approach guarantees alignment with core operational standards.`;
+    if (lowerTone.includes('simpl')) {
+      const simplified = cleaned
+        .replace(/\butilize\b/gi, 'use')
+        .replace(/\borchestrates\b/gi, 'manages')
+        .replace(/\bsubsequently\b/gi, 'later')
+        .replace(/\bdemonstrate\b/gi, 'show')
+        .replace(/,\s+and\s+([a-z])/gi, (_, c) => `. ${c.toUpperCase()}`);
+      return simplified !== cleaned ? simplified : `In simple terms, ${bodyLower}.`;
     }
-    if (lowerTone.includes('casual') || lowerTone.includes('friendly')) {
-      return `Here is the main takeaway: ${text.replace(/\bconsequently\b/gi, 'so').replace(/\butilize\b/gi, 'use')}. Hope this helps make things much clearer!`;
+    if (lowerTone.includes('creativ')) {
+      return `Imagine this: ${bodyLower}—bringing fresh energy and clarity to the narrative.`;
     }
-    return `In essence, ${text.charAt(0).toLowerCase() + text.slice(1)} Furthermore, this has been refined for maximum clarity and reader engagement.`;
+    if (lowerTone.includes('formal') || lowerTone.includes('executive') || lowerTone.includes('prof')) {
+      return `To state this clearly, ${cleaned.replace(/\bcan\b/gi, 'is positioned to').replace(/\bget\b/gi, 'obtain').replace(/\bmake\b/gi, 'produce')}`;
+    }
+    return `Put another way, ${bodyLower}.`;
   }, []);
 
   const summarize = useCallback(async (text: string, length: string) => {
@@ -550,6 +595,7 @@ ${education}`;
     insights,
     score,
     checkGrammar,
+    fixGrammar,
     analyzeAll,
     humanize,
     analyzeOrigin,

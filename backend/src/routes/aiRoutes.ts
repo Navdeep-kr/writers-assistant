@@ -4,6 +4,7 @@ import * as aiController from '../controllers/aiController.js';
 const router = Router();
 
 router.post('/check-grammar', aiController.checkGrammar);
+router.post('/fix-grammar', aiController.fixGrammar);
 router.post('/improve-style', aiController.improveStyle);
 router.post('/analyze', aiController.getAnalysis);
 router.post('/heatmap', aiController.getSentimentHeatmap);

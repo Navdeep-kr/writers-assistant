@@ -17,6 +17,20 @@ export const checkGrammar = async (req: Request, res: Response) => {
   }
 };
 
+export const fixGrammar = async (req: Request, res: Response) => {
+  const { text } = req.body;
+  if (!text) {
+    return res.status(400).json({ error: 'Text is required' });
+  }
+
+  try {
+    const fixed = await aiService.fixGrammarText(text);
+    res.json({ fixed, mode: 'Local Intelligence' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 export const paraphrase = async (req: Request, res: Response) => {
   const { text, tone } = req.body;
   if (!text) return res.status(400).json({ error: 'Text is required' });

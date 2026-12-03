@@ -24,9 +24,10 @@ interface ToolProps {
   theme?: string;
   samples?: ToolSample[];
   ai?: any;
+  headerControls?: React.ReactNode;
 }
 
-const BaseTool: React.FC<ToolProps> = ({ title, description, placeholder, actionLabel, onAction, icon, theme, samples, ai }) => {
+const BaseTool: React.FC<ToolProps> = ({ title, description, placeholder, actionLabel, onAction, icon, theme, samples, ai, headerControls }) => {
   const [input, setInput] = useState('');
   const [output, setOutput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -93,6 +94,11 @@ const BaseTool: React.FC<ToolProps> = ({ title, description, placeholder, action
             <p>{description}</p>
           </div>
         </div>
+        {headerControls && (
+          <div className={styles.outcomeBar}>
+            {headerControls}
+          </div>
+        )}
       </header>
       
       <div className={`${styles.workspace} ${loading ? 'ai-energy-border ai-energy-glow' : ''}`}>
@@ -568,40 +574,59 @@ export const Summarizer: React.FC<{ ai: any }> = ({ ai }) => {
   );
 };
 
-export const Translator: React.FC<{ ai: any }> = ({ ai }) => (
-  <BaseTool 
-    title="AI Translator" 
-    description="Translate text instantly across 50+ languages with contextual accuracy."
-    placeholder="Enter text to translate or pick a ready-to-translate sample above..."
-    actionLabel="🌐 Translate"
-    icon="🌐"
-    theme="accentBlue"
-    ai={ai}
-    samples={[
-      {
-        label: 'Spanish Executive Greeting',
-        icon: '🇪🇸',
-        text: 'Dear international partners, we are deeply honored to announce the launch of our strategic green infrastructure initiative across European and Latin American markets.'
-      },
-      {
-        label: 'French Hospitality Welcome',
-        icon: '🇫🇷',
-        text: 'Welcome to our Parisian boutique residence. Our dedicated concierge team remains entirely at your disposal to curate an unforgettable gourmet and cultural experience.'
-      },
-      {
-        label: 'German Engineering Spec',
-        icon: '🇩🇪',
-        text: 'The autonomous dual-stage cooling compressor maintains temperature regulation between 18°C and 22°C while operating continuously under full industrial load.'
-      },
-      {
-        label: 'Japanese Business Etiquette',
-        icon: '🇯🇵',
-        text: 'We express our deepest gratitude for your continued partnership. We are pleased to confirm that all agreed technical milestones have been achieved on schedule.'
+export const Translator: React.FC<{ ai: any }> = ({ ai }) => {
+  const [targetLang, setTargetLang] = useState('Spanish');
+  const languages = ['Spanish', 'French', 'German', 'Hindi', 'Japanese', 'Portuguese', 'Italian', 'Arabic', 'Chinese'];
+
+  return (
+    <BaseTool 
+      title="AI Translator" 
+      description="Translate text instantly across 50+ languages with contextual accuracy."
+      placeholder="Enter text to translate or pick a ready-to-translate sample above..."
+      actionLabel={`🌐 Translate to ${targetLang}`}
+      icon="🌐"
+      theme="accentBlue"
+      ai={ai}
+      headerControls={
+        <>
+          {languages.map((lang) => (
+            <button
+              key={lang}
+              type="button"
+              className={`${styles.outcomeBtn} ${targetLang === lang ? styles.activeOutcome : ''}`}
+              onClick={() => setTargetLang(lang)}
+            >
+              {lang}
+            </button>
+          ))}
+        </>
       }
-    ]}
-    onAction={(t) => ai.translate(t, 'Spanish')}
-  />
-);
+      samples={[
+        {
+          label: 'Spanish Executive Greeting',
+          icon: '🇪🇸',
+          text: 'Dear international partners, we are deeply honored to announce the launch of our strategic green infrastructure initiative across European and Latin American markets.'
+        },
+        {
+          label: 'French Hospitality Welcome',
+          icon: '🇫🇷',
+          text: 'Welcome to our Parisian boutique residence. Our dedicated concierge team remains entirely at your disposal to curate an unforgettable gourmet and cultural experience.'
+        },
+        {
+          label: 'German Engineering Spec',
+          icon: '🇩🇪',
+          text: 'The autonomous dual-stage cooling compressor maintains temperature regulation between 18°C and 22°C while operating continuously under full industrial load.'
+        },
+        {
+          label: 'Japanese Business Etiquette',
+          icon: '🇯🇵',
+          text: 'We express our deepest gratitude for your continued partnership. We are pleased to confirm that all agreed technical milestones have been achieved on schedule.'
+        }
+      ]}
+      onAction={(t) => ai.translate(t, targetLang)}
+    />
+  );
+};
 
 export const GrammarFixer: React.FC<{ ai: any }> = ({ ai }) => (
   <BaseTool 
@@ -630,8 +655,7 @@ export const GrammarFixer: React.FC<{ ai: any }> = ({ ai }) => (
       }
     ]}
     onAction={async (t) => {
-      // Use humanize for grammar fixing as it's more robust than raw languagetool for standalone tools
-      return await ai.humanize(t); 
+      return await (ai.fixGrammar ? ai.fixGrammar(t) : ai.humanize(t));
     }}
   />
 );

@@ -109,41 +109,16 @@ export const checkGrammar = async (text: string) => {
     return response.data;
   } catch (error: any) {
     console.error('LanguageTool API Error:', error.message);
-    // Local Fallback: Detect common grammar and agreement errors
-    const localMatches = [];
-    const lower = text.toLowerCase();
-    
-    if (lower.includes('i has')) {
-      localMatches.push({
-        message: 'Possible agreement error: use "have" instead of "has"',
-        shortMessage: 'Agreement error',
-        offset: lower.indexOf('i has') + 2,
-        length: 3,
-        replacements: [{ value: 'have' }],
-        rule: { id: 'HE_VERB_AGR', category: { name: 'Grammar' } }
-      });
-    }
-    if (lower.includes('he go ')) {
-      localMatches.push({
-        message: 'Subject-verb agreement: use "goes" or "went"',
-        shortMessage: 'Agreement error',
-        offset: lower.indexOf('he go ') + 3,
-        length: 2,
-        replacements: [{ value: 'goes' }, { value: 'went' }],
-        rule: { id: 'HE_VERB_AGR', category: { name: 'Grammar' } }
-      });
-    }
-    if (lower.includes('he are ')) {
-      localMatches.push({
-        message: 'Subject-verb agreement: use "is" or "was"',
-        shortMessage: 'Agreement error',
-        offset: lower.indexOf('he are ') + 3,
-        length: 3,
-        replacements: [{ value: 'is' }, { value: 'was' }],
-        rule: { id: 'HE_VERB_AGR', category: { name: 'Grammar' } }
-      });
-    }
-    return { matches: localMatches };
+    return { matches: localAI.localDetectGrammarErrors(text) };
+  }
+};
+
+export const fixGrammarText = async (text: string) => {
+  const systemPrompt = `You are a meticulous grammar and copy editor. Fix all spelling mistakes, subject-verb agreement errors, missing apostrophes, punctuation errors, run-on sentences, and redundant phrasing in the following text. Output ONLY the corrected text, preserving the original meaning and structure.`;
+  try {
+    return await queryLLM(systemPrompt, text);
+  } catch {
+    return localAI.localFixGrammar(text);
   }
 };
 
@@ -227,13 +202,7 @@ export const humanizeText = async (text: string) => {
   try {
     return await queryLLM(systemPrompt, text);
   } catch {
-    return text
-      .replace(/\bmoreover\b/gi, 'also')
-      .replace(/\bfurthermore\b/gi, 'on top of that')
-      .replace(/\bin conclusion\b/gi, 'to wrap up')
-      .replace(/\bit is important to note that\b/gi, 'notably,')
-      .replace(/\bdelve into\b/gi, 'explore')
-      .replace(/\bseamlessly\b/gi, 'smoothly');
+    return localAI.localHumanize(text);
   }
 };
 
@@ -368,12 +337,44 @@ export const summarizeText = async (text: string, length: 'short' | 'medium' | '
   }
 };
 
+const LANGUAGE_CODES: Record<string, string> = {
+  spanish: 'es',
+  french: 'fr',
+  german: 'de',
+  hindi: 'hi',
+  japanese: 'ja',
+  chinese: 'zh-CN',
+  portuguese: 'pt',
+  italian: 'it',
+  arabic: 'ar',
+  korean: 'ko',
+  russian: 'ru',
+  dutch: 'nl',
+};
+
 export const translateText = async (text: string, targetLanguage: string) => {
   const systemPrompt = `Translate the following text into ${targetLanguage}. Maintain tone, formatting, and nuances. Output ONLY the translated text.`;
   try {
     return await queryLLM(systemPrompt, text);
   } catch {
-    return `[${targetLanguage} Translation]\n${text}`;
+    const langCode = LANGUAGE_CODES[(targetLanguage || 'spanish').trim().toLowerCase()] || 'es';
+    try {
+      const chunks = text.match(/[\s\S]{1,450}(?:\s|$)/g) || [text];
+      const translatedChunks = await Promise.all(
+        chunks.slice(0, 6).map(async (chunk) => {
+          const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk.trim())}&langpair=en|${langCode}`;
+          const res = await axios.get(url, { timeout: 4000 });
+          const translated = res.data?.responseData?.translatedText;
+          if (translated && !translated.includes('MYMEMORY WARNING')) {
+            return translated;
+          }
+          throw new Error('MyMemory translation unavailable');
+        })
+      );
+      return translatedChunks.join(' ');
+    } catch {
+      return `[${targetLanguage} Translation]\n${text}`;
+    }
   }
 };
 
@@ -423,7 +424,10 @@ export const aiChat = async (message: string, history: any[] = []) => {
   try {
     return await queryLLM(systemPrompt, userContent);
   } catch {
-    return `To elevate your writing, focus on active verbs and trim filler words like "really", "basically", and "very". Let me know if you would like me to review a specific sentence or brainstorm ideas together!`;
+    const cleanMsg = message.replace(/^[\s\S]*?(?:User Question:|Draft:|Prompt:)\s*/i, '').trim() || message.trim();
+    const wordCount = cleanMsg.split(/\s+/).filter(Boolean).length;
+    const polished = await localAI.localParaphrase(cleanMsg, 'Professional');
+    return `Here is a focused analysis of your prompt (${wordCount} words):\n\n1. **Strengths & Clarity:** Your core idea is clear. Tightening filler phrases and emphasizing active verbs will make it more persuasive.\n2. **Suggested Polished Version:**\n> ${polished.rewrittenText}\n\nLet me know which tone you'd like next (Academic, Formal, Creative, or Simplified) and I can iterate further.`;
   }
 };
 
