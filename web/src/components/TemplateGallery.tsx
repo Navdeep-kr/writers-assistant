@@ -89,7 +89,7 @@ const TemplateGallery: React.FC<TemplateGalleryProps> = ({ onGenerate, visible }
       const content = response.data.content || '';
       setGeneratedContent(content);
       onGenerate?.(content);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Template Generate Error:', err);
       setError('Unable to reach backend. Please try again in a moment.');
     } finally {
