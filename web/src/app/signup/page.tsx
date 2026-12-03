@@ -46,7 +46,7 @@ export default function SignUpPage() {
       setSuccessMsg('Account created successfully! Preparing your studio...');
       setShowApp(true);
       setTimeout(() => {
-        router.push('/');
+        router.push('/dashboard');
       }, 700);
     } else {
       setError(res.error || 'Registration failed. Email might already be registered.');

@@ -14,7 +14,7 @@ import styles from '../page.module.css';
 
 import DashboardModal from '@/components/DashboardModal';
 import { useAI } from '@/hooks/useAI';
-import { useDocuments } from '@/hooks/useDocuments';
+import { useDocuments, CloudDocument } from '@/hooks/useDocuments';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigation } from '@/context/navigation-context';
 
@@ -161,7 +161,7 @@ const DASHBOARD_TOOLS: DashboardTool[] = [
     category: 'assist',
     icon: '📑',
     tag: 'LIBRARY',
-    component: () => <TemplateGallery visible={true} onGenerate={(c) => console.log(c)} />
+    component: () => <TemplateGallery visible={true} />
   }
 ];
 
@@ -175,6 +175,8 @@ function DashboardContent() {
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
+  const [selectedDoc, setSelectedDoc] = useState<CloudDocument | null>(null);
+  const [docCopied, setDocCopied] = useState(false);
 
   const workspaceRef = useRef<HTMLDivElement>(null);
   const { documents, fetchDocuments, deleteDocument } = docs;
@@ -566,6 +568,7 @@ function DashboardContent() {
         documents={documents} 
         fetchDocuments={fetchDocuments} 
         onSelect={(doc) => {
+          setSelectedDoc(doc);
           setIsDashOpen(false);
         }} 
         onDelete={deleteDocument} 
@@ -574,6 +577,102 @@ function DashboardContent() {
           handleLaunchTool('paraphraser');
         }} 
       />
+
+      {/* Saved Document Viewer Modal */}
+      {selectedDoc && (
+        <div
+          onClick={() => setSelectedDoc(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(5, 7, 15, 0.82)',
+            backdropFilter: 'blur(12px)',
+            zIndex: 10001,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '720px',
+              maxHeight: '85vh',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--glass-border-strong)',
+              borderRadius: '20px',
+              padding: '28px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+              color: 'var(--text-primary)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700 }}>{selectedDoc.title || 'Untitled Document'}</h3>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  Last updated {new Date(selectedDoc.updatedAt).toLocaleString()}
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const plain = selectedDoc.content ? selectedDoc.content.replace(/<[^>]*>/g, '') : '';
+                    navigator.clipboard.writeText(plain);
+                    setDocCopied(true);
+                    setTimeout(() => setDocCopied(false), 2000);
+                  }}
+                  style={{
+                    background: 'var(--glass-bg)',
+                    border: '1px solid var(--glass-border-strong)',
+                    color: 'var(--text-primary)',
+                    padding: '6px 14px',
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    fontSize: '0.85rem',
+                    fontWeight: 600
+                  }}
+                >
+                  {docCopied ? '✅ Copied' : '📋 Copy Text'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDoc(null)}
+                  style={{
+                    background: 'rgba(239, 68, 68, 0.12)',
+                    border: '1px solid rgba(239, 68, 68, 0.3)',
+                    color: '#ef4444',
+                    padding: '6px 14px',
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    fontSize: '0.85rem',
+                    fontWeight: 600
+                  }}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div style={{
+              flex: 1,
+              overflowY: 'auto',
+              padding: '18px',
+              borderRadius: '12px',
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--glass-border)',
+              whiteSpace: 'pre-wrap',
+              lineHeight: 1.7,
+              fontSize: '0.95rem'
+            }}>
+              {selectedDoc.content ? selectedDoc.content.replace(/<[^>]*>/g, '') : 'Empty document.'}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

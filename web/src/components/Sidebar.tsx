@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import styles from './Sidebar.module.css';
 
@@ -13,6 +13,8 @@ interface SidebarProps {
   delivery: number;
   plagiarism: number;
   onOpenCoaching?: () => void;
+  onReviewSuggestion?: (suggestion: any, index: number) => void;
+  onDismissSuggestion?: (index: number) => void;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ 
@@ -23,8 +25,15 @@ const Sidebar: React.FC<SidebarProps> = ({
   engagement = 100,
   delivery = 100,
   plagiarism = 0,
-  onOpenCoaching
+  onOpenCoaching,
+  onReviewSuggestion,
+  onDismissSuggestion
 }) => {
+  const [dismissedIndices, setDismissedIndices] = useState<number[]>([]);
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+  const visibleSuggestions = suggestions
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ idx }) => !dismissedIndices.includes(idx));
   return (
     <aside className={`${styles.sidebar} glass`}>
       <div className={styles.scoreSection}>
@@ -115,12 +124,12 @@ const Sidebar: React.FC<SidebarProps> = ({
 
       <div className={styles.header}>
         <h3>AI Suggestions</h3>
-        <span className={styles.count}>{suggestions.length} identified</span>
+        <span className={styles.count}>{visibleSuggestions.length} identified</span>
       </div>
 
       <div className={styles.suggestionsList}>
         <AnimatePresence>
-          {suggestions.length === 0 ? (
+          {visibleSuggestions.length === 0 ? (
             <motion.p 
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
@@ -130,7 +139,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               Masterpiece recognized. Nothing to fix!
             </motion.p>
           ) : (
-            suggestions.map((s, i) => (
+            visibleSuggestions.map(({ item: s, idx: i }) => (
               <motion.div 
                 key={`${s.rule?.id}-${i}`} 
                 initial={{ opacity: 0, y: 15, scale: 0.98 }}
@@ -143,9 +152,32 @@ const Sidebar: React.FC<SidebarProps> = ({
                   <div className={styles.typeError}>{s.rule?.category?.name || 'Grammar'}</div>
                 </div>
                 <p className={styles.message}>{s.message}</p>
+                {expandedIndex === i && s.replacements?.length > 0 && (
+                  <p style={{ fontSize: '0.82rem', color: 'var(--accent-cyan)', margin: '6px 0 10px' }}>
+                    Suggested: {s.replacements.slice(0, 3).map((r: any) => r.value || r).join(', ')}
+                  </p>
+                )}
                 <div className={styles.actions}>
-                  <button className={styles.accept}>Review</button>
-                  <button className={styles.dismiss}>Ignore</button>
+                  <button
+                    type="button"
+                    className={styles.accept}
+                    onClick={() => {
+                      setExpandedIndex(expandedIndex === i ? null : i);
+                      onReviewSuggestion?.(s, i);
+                    }}
+                  >
+                    {expandedIndex === i ? 'Hide' : 'Review'}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.dismiss}
+                    onClick={() => {
+                      setDismissedIndices(prev => [...prev, i]);
+                      onDismissSuggestion?.(i);
+                    }}
+                  >
+                    Ignore
+                  </button>
                 </div>
               </motion.div>
             ))

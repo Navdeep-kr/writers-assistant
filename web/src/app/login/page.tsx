@@ -37,7 +37,7 @@ export default function LoginPage() {
       setSuccessMsg('Welcome back! Redirecting to writing studio...');
       setShowApp(true);
       setTimeout(() => {
-        router.push('/');
+        router.push('/dashboard');
       }, 700);
     } else {
       setError(res.error || 'Invalid email or password.');
@@ -56,7 +56,7 @@ export default function LoginPage() {
       setSuccessMsg('Logged in as Demo Writer! Redirecting...');
       setShowApp(true);
       setTimeout(() => {
-        router.push('/');
+        router.push('/dashboard');
       }, 700);
     } else {
       setError(res.error || 'Demo login failed');

@@ -7,6 +7,7 @@ import Navbar from '@/components/Navbar';
 import CommandPalette from '@/components/CommandPalette';
 import Footer from '@/components/Footer';
 import AuthModal from '@/components/AuthModal';
+import { wakeUpBackend } from '@/lib/api';
 import styles from './layout-client.module.css';
 
 export default function LayoutClient({ children }: { children: React.ReactNode }) {
@@ -15,6 +16,7 @@ export default function LayoutClient({ children }: { children: React.ReactNode }
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = React.useState(false);
 
   React.useEffect(() => {
+    wakeUpBackend();
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();

@@ -63,7 +63,7 @@ const TEMPLATES: Template[] = [
 ];
 
 interface TemplateGalleryProps {
-  onGenerate: (content: string) => void;
+  onGenerate?: (content: string) => void;
   visible: boolean;
 }
 
@@ -71,25 +71,50 @@ const TemplateGallery: React.FC<TemplateGalleryProps> = ({ onGenerate, visible }
   const [selected, setSelected] = useState<Template | null>(null);
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [generatedContent, setGeneratedContent] = useState<string>('');
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string>('');
 
   if (!visible) return null;
 
   const handleGenerate = async () => {
     if (!selected) return;
     setLoading(true);
+    setError('');
     try {
       const response = await api.post('/ai/template', {
         templateId: selected.id,
         prompts: inputs
       });
-      onGenerate(response.data.content);
-      setSelected(null);
-      setInputs({});
-    } catch (err) {
+      const content = response.data.content || '';
+      setGeneratedContent(content);
+      onGenerate?.(content);
+    } catch (err: any) {
       console.error('Template Generate Error:', err);
+      setError('Unable to reach backend. Please try again in a moment.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleCopy = () => {
+    if (!generatedContent) return;
+    navigator.clipboard.writeText(generatedContent);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleDownload = () => {
+    if (!generatedContent) return;
+    const blob = new Blob([generatedContent], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${selected?.id || 'template'}-draft.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const handleLoadSample = () => {
@@ -145,12 +170,46 @@ const TemplateGallery: React.FC<TemplateGalleryProps> = ({ onGenerate, visible }
               />
             </div>
           ))}
+          {error && (
+            <p style={{ color: '#f43f5e', fontSize: '0.88rem', margin: '8px 0' }}>{error}</p>
+          )}
           <div className={styles.actions}>
-            <GlassButton variant="secondary" onClick={() => setSelected(null)}>Back</GlassButton>
+            <GlassButton variant="secondary" onClick={() => { setSelected(null); setGeneratedContent(''); setError(''); }}>Back</GlassButton>
             <GlassButton variant="primary" onClick={handleGenerate} disabled={loading} glow>
               {loading ? 'Crafting...' : 'Generate with AI'}
             </GlassButton>
           </div>
+          {generatedContent && (
+            <div style={{
+              marginTop: '24px',
+              padding: '20px',
+              borderRadius: '14px',
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--glass-border-strong)'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                <span style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '0.9rem' }}>✨ Generated {selected.title}</span>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <GlassButton variant="ghost" size="sm" onClick={handleCopy}>
+                    {copied ? '✅ Copied!' : '📋 Copy'}
+                  </GlassButton>
+                  <GlassButton variant="secondary" size="sm" onClick={handleDownload}>
+                    ⬇️ Download .txt
+                  </GlassButton>
+                </div>
+              </div>
+              <pre style={{
+                whiteSpace: 'pre-wrap',
+                fontFamily: 'inherit',
+                fontSize: '0.95rem',
+                lineHeight: 1.65,
+                color: 'var(--text-primary)',
+                margin: 0
+              }}>
+                {generatedContent}
+              </pre>
+            </div>
+          )}
         </div>
       )}
     </div>
